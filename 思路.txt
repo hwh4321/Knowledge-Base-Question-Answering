@@ -1,0 +1,55 @@
+ 这个项目的开发遵循 自底向上、逐层构建 的思路，每个文件依赖上一个环节的产出。按照实际开发顺序：
+
+  ---
+  1. requirements.txt — 确定技术选型
+
+  最先确定要用什么库。RAG 系统的核心三要素：文档处理（langchain + pypdf）、向量化存储（sentence-transformers +
+  chromadb）、大模型调用（langchain-openai），再加上 UI（streamlit）和配置管理（python-dotenv）。
+
+  2. config.py — 全局配置
+
+  所有模块都依赖的公共参数先定义好：路径（知识库放哪、向量库存哪）、模型选择（Embedding 用哪个、LLM
+  用哪个）、分割参数（块多大、重叠多少）、检索参数（返回几条）。配置抽离出来，后面每个模块都从这里取值，改一处生效全局。
+
+  3. document_loader.py — 文档加载与分割
+
+  这是 RAG 管道的最上游：把 knowledge_base/ 里的 .md、.pdf 文件读进来，用 RecursiveCharacterTextSplitter
+  切成小块。没有这一步，后面向量化没有输入。
+
+  4. vector_store.py — 向量化与 ChromaDB 存储
+
+  拿到文档块后，用 HuggingFace Embedding 模型把它们转成向量，存入
+  ChromaDB（持久化到本地，第二次启动不用重建）。同时提供检索器接口，供问答链调用。
+
+  到这一步，向量数据库已经就绪，可以独立验证检索效果了。
+
+  5. qa_chain.py — RAG 问答链
+
+  把检索器和 LLM 串联起来：用户问题 → 检索相关文档块 → 填充到 Prompt → LLM 生成答案。这一步是系统的核心逻辑，依赖
+  vector_store 提供检索器。
+
+  6. main.py — 命令行入口
+
+  快速验证系统是否跑通。先开发 CLI 界面比 Web 界面简单得多，没有前端逻辑，能第一时间端到端测试 RAG
+  链路（文档→检索→生成→输出）。三个子功能：
+  - 交互式对话（python main.py）
+  - 单次问答（python main.py "问题"）
+  - 重建向量库（python main.py --rebuild）
+
+  7. app.py — Streamlit Web 界面
+
+  CLI 验证通过后，再套上 Web UI。复用相同的底层模块，加上聊天历史、来源展示、侧边栏一键重建等交互体验。
+
+  8. .env.example — 配置模板
+
+  最后整理环境变量模板，提供多种 LLM 提供商的配置示例（DeepSeek / OpenAI / 智谱），方便使用者快速上手。
+
+  ---
+  总结
+
+  依赖顺序:
+  requirements.txt → config.py → document_loader.py → vector_store.py → qa_chain.py → main.py → app.py
+                                                                                            ↘ .env.example
+
+  核心原则是：每一步的输入来自上一步的输出，每一步做完都能独立测试。文档加载完能 print
+  数量，向量库建完能手动查相似度，问答链搭完能 CLI 跑通，最后再包 UI。
