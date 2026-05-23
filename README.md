@@ -203,3 +203,5 @@ streamlit run app.py
 python main.py              # 交互模式
 python main.py "什么是机器学习？"  # 单次问答
 ```
+#   K n o w l e d g e - B a s e - Q u e s t i o n - A n s w e r i n g  
+ 
